@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biometric Face Attendance System</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { color: #38bdf8; margin-bottom: 5px; }
+        p.subtitle { color: #94a3b8; margin-bottom: 25px; }
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            justify-content: center;
+            max-width: 1100px;
+            width: 100%;
+        }
+        .card {
+            background-color: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            flex: 1;
+            min-width: 320px;
+        }
+        video {
+            width: 100%;
+            border-radius: 8px;
+            border: 2px solid #38bdf8;
+            background: #000;
+        }
+        #status {
+            margin-top: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            background-color: #334155;
+            color: #38bdf8;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; }
+        th { background-color: #0284c7; color: white; }
+        button {
+            background-color: #38bdf8;
+            color: #0f172a;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Biometric Face Recognition System</h1>
+    <p class="subtitle">Real-time Automated Attendance & Security Dashboard</p>
+
+    <div class="container">
+        <div class="card">
+            <h2>Live Biometric Scanner</h2>
+            <video id="webcam" autoplay playsinline></video>
+            <canvas id="canvas" style="display:none;"></canvas>
+            <div id="status">Starting Camera...</div>
+        </div>
+
+        <div class="card">
+            <h2>Attendance Logs</h2>
+            <button onclick="loadAttendance()">Refresh Logs</button>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody id="attendance-table"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        const statusDiv = document.getElementById('status');
+
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => {
+                video.srcObject = stream;
+                statusDiv.innerText = "Scanning Face...";
+                setInterval(captureAndVerify, 3000);
+            })
+            .catch(err => {
+                statusDiv.innerText = "Camera Permission Denied!";
+                statusDiv.style.color = "#f87171";
+            });
+
+        function captureAndVerify() {
+            if (video.videoWidth === 0) return;
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            const imageData = canvas.toDataURL('image/jpeg');
+
+            fetch('/verify_face', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imageData })
+            })
+            .then(res => res.json())
+            .then(data => {
+                statusDiv.innerText = data.status;
+                if (data.status.includes("Verified")) {
+                    statusDiv.style.color = "#4ade80";
+                    loadAttendance();
+                } else {
+                    statusDiv.style.color = "#f87171";
+                }
+            });
+        }
+
+        function loadAttendance() {
+            fetch('/get_attendance')
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.getElementById('attendance-table');
+                    tbody.innerHTML = '';
+                    data.forEach(row => {
+                        tbody.innerHTML += `<tr><td>${row.Name}</td><td>${row.Date}</td><td>${row.Time}</td></tr>`;
+                    });
+                });
+        }
+
+        window.onload = loadAttendance;
+    </script>
+</body>
+</html>
